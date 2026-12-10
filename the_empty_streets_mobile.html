@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>THE EMPTY STREETS — Mobile Prototype</title>
+<style>
+:root{--ink:#eaf0f2;--muted:#a9b5bd;--panel:rgba(7,13,18,.82);--line:rgba(220,235,245,.18)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d12;color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.64) 100%);z-index:2}
+#hud{position:fixed;inset:0;z-index:5;pointer-events:none;padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom))}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.brand{font-size:11px;letter-spacing:.22em;color:#c4d0d7;font-weight:800;text-shadow:0 2px 8px #000}
+.stats{display:flex;gap:7px}.stat{background:var(--panel);border:1px solid var(--line);padding:7px 10px;border-radius:9px;font-size:11px;color:#dce6eb;backdrop-filter:blur(8px)}
+#objective{position:absolute;top:66px;left:14px;max-width:235px;background:var(--panel);border:1px solid var(--line);padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.45;backdrop-filter:blur(8px)}
+#objective b{display:block;color:#c8d8df;font-size:9px;letter-spacing:.16em;margin-bottom:3px}
+#message{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);width:min(88vw,470px);text-align:center;background:rgba(3,7,10,.82);border:1px solid var(--line);border-radius:12px;padding:12px 15px;font-size:13px;line-height:1.5;opacity:0;transition:opacity .25s}
+#message.show{opacity:1}
+#crosshair{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#dbe7eb;box-shadow:0 0 8px #fff;opacity:.7}
+#controls{position:absolute;inset:0;pointer-events:none}
+#stickArea{position:absolute;left:16px;bottom:calc(22px + env(safe-area-inset-bottom));width:126px;height:126px;border-radius:50%;border:1px solid rgba(230,240,245,.25);background:rgba(10,18,24,.25);pointer-events:auto}
+#stick{position:absolute;width:52px;height:52px;left:36px;top:36px;border-radius:50%;background:rgba(196,215,225,.28);border:1px solid rgba(235,245,250,.4);box-shadow:0 3px 15px #0008}
+.actions{position:absolute;right:14px;bottom:calc(22px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,64px);gap:9px;pointer-events:auto}
+.ctrl{width:64px;height:58px;border-radius:14px;border:1px solid rgba(230,240,245,.3);background:rgba(7,14,20,.66);color:#edf5f7;font-size:10px;font-weight:700;letter-spacing:.04em;backdrop-filter:blur(8px)}
+.ctrl:active,.ctrl.active{background:rgba(180,210,225,.32)}
+#interact{grid-column:span 2;width:100%;height:48px;background:rgba(177,202,214,.2)}
+#hint{position:absolute;bottom:calc(165px + env(safe-area-inset-bottom));right:18px;font-size:10px;color:#d5e0e5;text-shadow:0 2px 5px #000;max-width:150px;text-align:right}
+#start,#ending{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:22px;background:linear-gradient(180deg,rgba(4,8,12,.72),rgba(4,8,12,.96))}
+.card{width:min(100%,480px);border:1px solid rgba(220,235,245,.2);background:rgba(8,14,19,.94);padding:25px;border-radius:18px;box-shadow:0 20px 80px #0009}
+.kicker{font-size:10px;letter-spacing:.25em;color:#9fb3bf;font-weight:800}
+h1{font-size:clamp(34px,9vw,54px);line-height:.96;letter-spacing:-.05em;margin:12px 0 10px}
+.subtitle{color:#bdc9cf;font-size:13px;line-height:1.6}
+.primary{margin-top:18px;width:100%;padding:15px;border:0;border-radius:11px;background:#d6e1e5;color:#10191e;font-weight:900;letter-spacing:.12em}
+.small{font-size:10px;color:#91a0a8;line-height:1.5;margin-top:12px}
+#ending{display:none}
+#flash{position:fixed;inset:0;background:#e9f6ff;z-index:8;opacity:0;pointer-events:none}
+#scare{position:fixed;inset:0;z-index:7;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.93);color:#edf4f6;text-align:center;font-size:clamp(22px,6vw,38px);font-weight:900;letter-spacing:.08em;text-shadow:0 0 20px #9bbac9}
+@media(min-width:800px){#stickArea,.actions{opacity:.8}#hint{bottom:30px}}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="vignette"></div><div id="flash"></div><div id="scare"></div>
+<div id="hud">
+ <div class="top"><div class="brand">THE EMPTY STREETS<br><span style="font-weight:500;letter-spacing:.12em">MAPLEWOOD · 1998</span></div><div class="stats"><div class="stat" id="battery">LIGHT 100%</div><div class="stat" id="chapter">CHAPTER 01</div></div></div>
+ <div id="objective"><b>OBJECTIVE</b><span id="objectiveText">Find a way into the nearby house.</span></div>
+ <div id="crosshair"></div><div id="message"></div>
+ <div id="controls">
+  <div id="stickArea"><div id="stick"></div></div>
+  <div id="hint">Move with the left pad · drag anywhere on the right to look</div>
+  <div class="actions">
+   <button class="ctrl" id="flashlight">LIGHT<br>ON</button>
+   <button class="ctrl" id="sprint">SPRINT</button>
+   <button class="ctrl" id="interact">INTERACT</button>
+  </div>
+ </div>
+</div>
+<div id="start"><div class="card"><div class="kicker">A MOBILE SURVIVAL HORROR PROTOTYPE</div><h1>THE EMPTY<br>STREETS</h1><div class="subtitle">You wake up in Maplewood. Every house is dark. The street is quiet. Something has been watching the neighborhood.</div><button class="primary" id="begin">ENTER MAPLEWOOD</button><div class="small">Headphones recommended. Use the left pad to walk, drag the right side to look, and tap INTERACT near people or objects. This is an early playable prototype.</div></div></div>
+<div id="ending"><div class="card"><div class="kicker">CHAPTER 03 · TO BE CONTINUED</div><h1>NOT ALONE.</h1><div class="subtitle" id="endingText">Evelyn leads you toward the community center. The truth about Maplewood is still waiting.</div><button class="primary" onclick="location.reload()">RESTART PROTOTYPE</button><div class="small">More chapters, expanded streets, and new story updates can be added next.</div></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const root=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x87939a);scene.fog=new THREE.FogExp2(0x87939a,.023);
+const camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.1,180);camera.position.set(0,1.65,8);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xb9cbd5,0x22252a,1.35));
+const moon=new THREE.DirectionalLight(0xb7c9d5,1.05);moon.position.set(-15,25,10);moon.castShadow=true;scene.add(moon);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:0x30383a,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.04;ground.receiveShadow=true;scene.add(ground);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(13,150),new THREE.MeshStandardMaterial({color:0x202629,roughness:1}));road.rotation.x=-Math.PI/2;road.position.set(0,.005,-38);scene.add(road);
+const sidewalkMat=new THREE.MeshStandardMaterial({color:0x62696a});for(const x of [-7.6,7.6]){let s=new THREE.Mesh(new THREE.BoxGeometry(2,.16,150),sidewalkMat);s.position.set(x,.08,-38);scene.add(s)}
+const mats={wall:new THREE.MeshStandardMaterial({color:0x777b77}),roof:new THREE.MeshStandardMaterial({color:0x343b40}),window:new THREE.MeshStandardMaterial({color:0x101c24,emissive:0x172a32,emissiveIntensity:.5}),door:new THREE.MeshStandardMaterial({color:0x443c35}),grass:new THREE.MeshStandardMaterial({color:0x28332e})};
+function house(x,z,variant=0){const g=new THREE.Group();const w=variant?5.4:6.2,d=variant?5:5.8,h=3.1;let body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:[0x77736c,0x777d80,0x6e7470,0x82766d][variant%4]}));body.position.y=h/2;body.castShadow=true;body.receiveShadow=true;g.add(body);
+let roof=new THREE.Mesh(new THREE.ConeGeometry(w*.78,1.7,4),mats.roof);roof.position.y=h+0.8;roof.rotation.y=Math.PI/4;roof.scale.z=d/w;roof.castShadow=true;g.add(roof);
+for(let side of [-1,1]){let win=new THREE.Mesh(new THREE.BoxGeometry(1.05,1.05,.08),mats.window);win.position.set(side*1.55,1.85,d/2+.045);g.add(win);let win2=win.clone();win2.position.z=-d/2-.045;win2.rotation.y=Math.PI;g.add(win2)}
+let door=new THREE.Mesh(new THREE.BoxGeometry(.9,2,.12),mats.door);door.position.set(0,1,d/2+.08);g.add(door);g.position.set(x,0,z);scene.add(g);return g}
+for(let i=0;i<10;i++){let z=-i*13-5;house(-13,z,i%4);house(13,z+5,(i+2)%4)}
+// street lamps
+const lamps=[];for(let z=4;z>-120;z-=19){for(let x of [-6.3,6.3]){let pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.11,5.5,8),new THREE.MeshStandardMaterial({color:0x30383b}));pole.position.set(x,2.75,z);scene.add(pole);let bulb=new THREE.PointLight(0xc4d9df,1.6,18,2);bulb.position.set(x,5.3,z);scene.add(bulb);let cap=new THREE.Mesh(new THREE.BoxGeometry(.6,.12,.35),new THREE.MeshStandardMaterial({color:0x222a2d,emissive:0x7e9ca8,emissiveIntensity:.4}));cap.position.set(x,5.55,z);scene.add(cap);lamps.push(bulb)}}
+const flashlight=new THREE.SpotLight(0xdcecf5,3,27,Math.PI/8,.45,1.3);camera.add(flashlight);flashlight.position.set(0,0,0);flashlight.target.position.set(0,0,-1);camera.add(flashlight.target);scene.add(camera);
+function person(color=0x555d61){let group=new THREE.Group();let torso=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.75,4,8),new THREE.MeshStandardMaterial({color,roughness:.9}));torso.position.y=1.15;group.add(torso);let head=new THREE.Mesh(new THREE.SphereGeometry(.24,12,10),new THREE.MeshStandardMaterial({color:0xb4a99d}));head.position.y=1.85;group.add(head);return group}
+const holloway=person(0x554b40);holloway.position.set(2,0,-19);scene.add(holloway);
+const evelyn=person(0x252f38);evelyn.position.set(-1,0,-58);scene.add(evelyn);
+// Blonde hair cap + blue eyes stylized detail
+let hair=new THREE.Mesh(new THREE.SphereGeometry(.25,12,8,0,Math.PI*2,0,Math.PI*.65),new THREE.MeshStandardMaterial({color:0xc9ae72}));hair.position.set(-1,1.94,-58);scene.add(hair);
+const monster=new THREE.Group();let mbody=new THREE.Mesh(new THREE.CapsuleGeometry(.48,1.8,5,9),new THREE.MeshStandardMaterial({color:0x090d10,roughness:1}));mbody.position.y=1.55;monster.add(mbody);let mhead=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),new THREE.MeshStandardMaterial({color:0x080b0d}));mhead.position.y=2.85;monster.add(mhead);for(let x of [-.13,.13]){let eye=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),new THREE.MeshBasicMaterial({color:0xc4dce4}));eye.position.set(x,2.88,-.29);monster.add(eye)}monster.position.set(0,0,-31);scene.add(monster);monster.visible=false;
+const props=[];function mailbox(x,z){let p=new THREE.Mesh(new THREE.BoxGeometry(.55,.8,.45),new THREE.MeshStandardMaterial({color:0x46535a}));p.position.set(x,.75,z);scene.add(p);props.push({mesh:p,type:'mailbox',used:false})}mailbox(-4,-3);
+function note(x,z){let p=new THREE.Mesh(new THREE.BoxGeometry(.55,.07,.38),new THREE.MeshStandardMaterial({color:0xd4c9aa}));p.position.set(x,.85,z);scene.add(p);props.push({mesh:p,type:'journal',used:false})}note(2,-66);
+let state='street',started=false,flashOn=true,battery=100,move={x:0,y:0},yaw=0,pitch=0,vel=0,last=performance.now(),chaseStart=0,ending=false;
+const msg=document.querySelector('#message'),obj=document.querySelector('#objectiveText');
+function say(t){msg.textContent=t;msg.classList.add('show');clearTimeout(say.timer);say.timer=setTimeout(()=>msg.classList.remove('show'),4200)}
+function objective(t){obj.textContent=t}
+function distance(a,b){return a.position.distanceTo(b.position)}
+function nearest(){let candidates=[];if(state==='street'&&!props[0].used)candidates.push({o:props[0],d:distance(camera,props[0].mesh)});if(state==='street')candidates.push({o:holloway,d:distance(camera,holloway)});if(state==='house'){}if(state==='chase'){}if(state==='after')candidates.push({o:evelyn,d:distance(camera,evelyn)});if(state==='after'&&!props[1].used)candidates.push({o:props[1],d:distance(camera,props[1].mesh)});return candidates.sort((a,b)=>a.d-b.d)[0]}
+function doInteract(){if(!started)return;let n=nearest();if(!n||n.d>3.4){say('Nothing close enough to interact with.');return}if(n.o.type==='mailbox'){n.o.used=true;state='house';say('You find a small brass key in the mailbox. House 014 is just ahead.');objective('Follow the path to House 014.');}else if(n.o===holloway){state='talk';holloway.visible=false;say('MR. HOLLOWAY: “You should not be out here. If the streetlights go dark, RUN. Do not look back.”');objective('Stay close to Mr. Holloway.');setTimeout(()=>{if(state==='talk'){state='chase';monster.visible=true;monster.position.set(0,0,-29);chaseStart=performance.now();say('The lights go out. Mr. Holloway shouts: “RUN!”');objective('CHASE: Reach the community center at the end of the street.');document.querySelector('#chapter').textContent='CHAPTER 02';}},6000)}else if(n.o===evelyn){state='evelyn';say('EVELYN: “You made it. I’m Evelyn. I know a way out, but first we need to find what happened here.”');objective('Follow Evelyn to the community center.');setTimeout(()=>{if(state==='evelyn'){ending=true;document.querySelector('#ending').style.display='flex';document.querySelector('#endingText').textContent='Evelyn leads you toward the community center. Together, you find an old newspaper: every resident vanished on the same night in October 1998. The neighborhood’s story is only beginning.'}},7000)}else if(n.o.type==='journal'){n.o.used=true;say('You find Mr. Holloway’s journal. One line is underlined: “It learned to imitate the people we trust.”');objective('Find Evelyn near the end of the street.');}}
+document.querySelector('#interact').addEventListener('click',doInteract);
+document.querySelector('#flashlight').addEventListener('click',()=>{flashOn=!flashOn;flashlight.visible=flashOn;document.querySelector('#flashlight').classList.toggle('active',flashOn);document.querySelector('#flashlight').innerHTML=flashOn?'LIGHT<br>ON':'LIGHT<br>OFF'});
+let sprint=false;document.querySelector('#sprint').addEventListener('touchstart',e=>{e.preventDefault();sprint=true});document.querySelector('#sprint').addEventListener('touchend',()=>sprint=false);document.querySelector('#sprint').addEventListener('mousedown',()=>sprint=true);document.querySelector('#sprint').addEventListener('mouseup',()=>sprint=false);
+const area=document.querySelector('#stickArea'),knob=document.querySelector('#stick');let stickId=null,origin={x:0,y:0};
+area.addEventListener('pointerdown',e=>{stickId=e.pointerId;area.setPointerCapture(stickId);origin={x:e.clientX,y:e.clientY};});
+area.addEventListener('pointermove',e=>{if(e.pointerId!==stickId)return;let dx=e.clientX-origin.x,dy=e.clientY-origin.y,l=Math.hypot(dx,dy),s=Math.min(42,l);if(l){move.x=dx/l*s/42;move.y=dy/l*s/42}knob.style.transform=`translate(${move.x*42}px,${move.y*42}px)`});
+function resetStick(e){if(e.pointerId!==stickId)return;stickId=null;move={x:0,y:0};knob.style.transform='translate(0,0)'}area.addEventListener('pointerup',resetStick);area.addEventListener('pointercancel',resetStick);
+let lookId=null,prev={x:0,y:0};renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.36)return;lookId=e.pointerId;prev={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(lookId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;let dx=e.clientX-prev.x,dy=e.clientY-prev.y;prev={x:e.clientX,y:e.clientY};yaw-=dx*.004;pitch=Math.max(-.8,Math.min(.8,pitch-dy*.0035)});
+renderer.domElement.addEventListener('pointerup',e=>{if(e.pointerId===lookId)lookId=null});renderer.domElement.addEventListener('pointercancel',()=>lookId=null);
+document.querySelector('#begin').onclick=()=>{document.querySelector('#start').style.display='none';started=true;say('A cold wind moves through Maplewood. Search the mailbox for a key.');};
+addEventListener('keydown',e=>{if(e.key==='w'||e.key==='ArrowUp')move.y=-1;if(e.key==='s'||e.key==='ArrowDown')move.y=1;if(e.key==='a'||e.key==='ArrowLeft')move.x=-1;if(e.key==='d'||e.key==='ArrowRight')move.x=1;if(e.key==='Shift')sprint=true;if(e.key==='e')doInteract()});addEventListener('keyup',e=>{if(['w','s','ArrowUp','ArrowDown'].includes(e.key))move.y=0;if(['a','d','ArrowLeft','ArrowRight'].includes(e.key))move.x=0;if(e.key==='Shift')sprint=false});
+function scare(){const el=document.querySelector('#scare');el.style.display='flex';el.textContent='IT FOUND YOU';setTimeout(()=>{el.style.display='none'},650);document.querySelector('#flash').style.opacity='.85';setTimeout(()=>document.querySelector('#flash').style.opacity='0',120)}
+function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-last)/1000,.04);last=now;if(started&&!ending){camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;let speed=sprint?5.5:3.1;if(state==='chase')speed=sprint?6.4:3.6;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));let right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dir=forward.multiplyScalar(-move.y).add(right.multiplyScalar(move.x));if(dir.length()>1)dir.normalize();camera.position.addScaledVector(dir,speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-5.6,5.6);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-115,10);camera.position.y=1.65;
+if(flashOn&&battery>0){battery=Math.max(0,battery-dt*.42);flashlight.intensity=3*(battery/100);document.querySelector('#battery').textContent='LIGHT '+Math.round(battery)+'%'}if(battery<=0)flashlight.visible=false;
+lamps.forEach((l,i)=>{l.intensity=(Math.sin(now*.0018+i*4)>-.92?1.4:.08)});
+if(state==='chase'){let to=camera.position.clone().sub(monster.position);to.y=0;let d=to.length();if(d>1.8){to.normalize();monster.position.addScaledVector(to,dt*2.15)}monster.lookAt(camera.position.x,0,camera.position.z);if(Math.random()<.002)scare();if(camera.position.z<-54){state='after';monster.visible=false;holloway.visible=false;evelyn.position.set(camera.position.x+1,0,camera.position.z-12);say('You duck behind a fence. The footsteps stop. The street is quiet again.');objective('Someone is calling from ahead. Find the voice.');document.querySelector('#chapter').textContent='CHAPTER 03'}if(d<1.4){monster.position.set(camera.position.x+1,0,camera.position.z+5);say('You stumble away as the shape vanishes into the fog. Keep moving!')}}
+if(state==='street'&&camera.position.z<-11){objective('Find Mr. Holloway beneath the streetlight.');}
+if(state==='house'&&camera.position.z<-24){state='talk';say('A man stands beneath the streetlight. He seems to be waiting for you.');objective('Approach Mr. Holloway and ask for help.')}
+if(state==='after'&&camera.position.z<-70){objective('Search the ground for a journal page.');}
+}
+renderer.render(scene,camera)}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
